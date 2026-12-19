@@ -167,10 +167,14 @@ jobs:
             )
           }}
         run: |
-          gh pr merge --auto --merge \
-            -b "Auto-merged ${DEP_NAMES} (${UPDATE_TYPE}, ${DEP_TYPE}, compat: ${COMPAT_SCORE}%)." \
-            "$PR_URL"
-          echo "🚀 Auto-merged ${DEP_NAMES} (${UPDATE_TYPE}, ${DEP_TYPE}, compat: ${COMPAT_SCORE}%)." >> "$GITHUB_STEP_SUMMARY"
+          BODY="Auto-merged ${DEP_NAMES} (${UPDATE_TYPE}, ${DEP_TYPE}, compat: ${COMPAT_SCORE}%)."
+          # GitHub refuses to enable auto-merge on a PR that is already mergeable
+          # ("Pull request is in unstable status"), and the PR can become mergeable
+          # while `gh` is asking. If so, merge it now. The ruleset still applies: a
+          # PR with a pending or failed required check is refused here too.
+          gh pr merge --auto --merge -b "$BODY" "$PR_URL" ||
+            gh pr merge --merge -b "$BODY" "$PR_URL"
+          echo "🚀 $BODY" >> "$GITHUB_STEP_SUMMARY"
            
         env:
           DEP_NAMES: ${{ steps.dependabot-metadata.outputs.dependency-names }}
