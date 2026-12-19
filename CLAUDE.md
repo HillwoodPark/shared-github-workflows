@@ -55,7 +55,12 @@ The second is the exact negation of the first. So **`claude-review` only ever ru
 
 ### Callers' required check: `dependabot-gate`
 
-Being piloted in main-site (#65). In several callers the ruleset's required `build` check skips itself on Dependabot PRs, and GitHub counts a skipped required check as passed. So the ruleset alone doesn't stop a hand merge of a Dependabot PR with failing tests. A caller closes that gap with a `dependabot-gate` job that `needs` the call to this workflow, runs under `if: always() && <PR author is dependabot[bot]>`, and fails unless the `build-passed` output is `'true'`.
+Required in main-site, timjohns, epic-roadtrip-planner, epic-roadtrip-planner-dw and securityheaders-slack-app; #65 tracks the other callers. In those five and common-infrastructure, the ruleset's required `build` check skips itself on Dependabot PRs, and GitHub counts a skipped required check as passed. Without the gate, that leaves two gaps:
+
+- A Dependabot PR with failing tests can be merged by hand.
+- Auto-merge applies to the PR, not to the commit that was tested. If a failing commit arrives while an earlier one is still being checked, the earlier run can enable auto-merge for it. `needs: [build]` doesn't prevent that.
+
+A caller closes both with a `dependabot-gate` job that `needs` the call to this workflow, runs under `if: always() && <PR author is dependabot[bot]>`, and fails unless the `build-passed` output is `'true'`.
 
 - `build-passed` is set by the **last step of `build`**. Keep it last.
 - The gate reads that output, not the call's overall result, because `claude-review` is advisory and mustn't block a merge.

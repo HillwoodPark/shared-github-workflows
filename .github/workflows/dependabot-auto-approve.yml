@@ -131,6 +131,11 @@ jobs:
       run: echo "passed=true" >> "$GITHUB_OUTPUT"
 
   dependabot:
+    # Keep this `needs`: it stops auto-merge from being enabled when the build fails.
+    # In some callers the required `build` check skips itself on Dependabot PRs, and
+    # GitHub counts a skipped check as passed, so the ruleset alone won't catch it.
+    # It isn't complete protection: auto-merge applies to the PR, not to the tested
+    # commit, so a later failing commit also needs the caller's `dependabot-gate`.
     needs: [build]
     runs-on: ubuntu-latest
     permissions:
