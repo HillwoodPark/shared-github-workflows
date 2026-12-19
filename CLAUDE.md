@@ -53,6 +53,14 @@ This is the single most important invariant and it isn't visible from either job
 
 The second is the exact negation of the first. So **`claude-review` only ever runs on PRs that already require human review** — it can never be the thing that lets a PR through, and weakening it cannot weaken the merge gate. Preserve this when editing either condition.
 
+### Callers' required check: `dependabot-gate`
+
+Being piloted in main-site (#65). In several callers the ruleset's required `build` check skips itself on Dependabot PRs, and GitHub counts a skipped required check as passed. So the ruleset alone doesn't stop a hand merge of a Dependabot PR with failing tests. A caller closes that gap with a `dependabot-gate` job that `needs` the call to this workflow, runs under `if: always() && <PR author is dependabot[bot]>`, and fails unless the `build-passed` output is `'true'`.
+
+- `build-passed` is set by the **last step of `build`**. Keep it last.
+- The gate reads that output, not the call's overall result, because `claude-review` is advisory and mustn't block a merge.
+- Don't require `dependabot-auto-merge / build` instead: it never reports on human PRs, so it would block them.
+
 ### `claude-review` cannot run on a PR that changes a workflow file
 
 `claude-code-action` mints its GitHub token by exchanging an OIDC token with Anthropic, and that exchange **rejects any run whose entry workflow file differs from the default-branch version** — a supply-chain guard against a PR rewriting the workflow that holds the secrets.
