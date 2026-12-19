@@ -55,13 +55,18 @@ The second is the exact negation of the first. So **`claude-review` only ever ru
 
 ### Callers' required check: `dependabot-gate`
 
-Required in main-site, timjohns, epic-roadtrip-planner, epic-roadtrip-planner-dw and securityheaders-slack-app; #65 tracks the other callers. In those five and common-infrastructure, the ruleset's required `build` check skips itself on Dependabot PRs, and GitHub counts a skipped required check as passed. Without the gate, that leaves two gaps:
+Required in all 14 callers (#65). A new caller needs it too.
+
+In the app repos, the ruleset's required `build` check skips itself on Dependabot PRs, and GitHub counts a skipped required check as passed. Without the gate, that leaves two gaps:
 
 - A Dependabot PR with failing tests can be merged by hand.
 - Auto-merge applies to the PR, not to the commit that was tested. If a failing commit arrives while an earlier one is still being checked, the earlier run can enable auto-merge for it. `needs: [build]` doesn't prevent that.
 
-A caller closes both with a `dependabot-gate` job that `needs` the call to this workflow, runs under `if: always() && <PR author is dependabot[bot]>`, and fails unless the `build-passed` output is `'true'`.
+The gate also prevents a race in every caller. `gh pr merge --auto` fails with "Pull request is in unstable status" if the PR becomes mergeable while `gh` is asking GitHub to enable auto-merge. The gate can't finish before the merge step does, so GitHub always has something to wait for.
 
+A caller closes these gaps with a `dependabot-gate` job that `needs` the call to this workflow, runs under `if: always() && <PR author is dependabot[bot]>`, and fails unless the `build-passed` output is `'true'`.
+
+- **common-infrastructure calls this workflow three times**, once per package, with one gate that waits for every package that ran. Don't turn those calls into a matrix: the gate would see a single `build-passed` value for all three, which could hide a failure.
 - `build-passed` is set by the **last step of `build`**. Keep it last.
 - The gate reads that output, not the call's overall result, because `claude-review` is advisory and mustn't block a merge.
 - Don't require `dependabot-auto-merge / build` instead: it never reports on human PRs, so it would block them.
@@ -142,7 +147,7 @@ Two caveats that command surfaces:
 
 - **This repo's own `dependabot-auto-approve.yml` is the reusable workflow itself, not a caller.** Don't count it.
 - A caller is only on the auto-merge path if its pinned SHA carries a tag — compare against `gh api repos/HillwoodPark/shared-github-workflows/git/matching-refs/tags/v --jq '.[] | "\(.object.sha[0:12]) \(.ref)"'`.
-- **`common-infrastructure` calls it under a different filename** (`report-to-collector-dependabot-auto-merge.yml`), so a filename-based sweep misses it.
+- **`common-infrastructure` pins it three times in one file**, once per package, and the command above shows only the first. All three should always match.
 - **`authed` and `authed-target-example` have standalone inlined copies** of the old auto-merge pattern and do not consume this workflow. Changes here do not reach them.
 
 ## Conventions
