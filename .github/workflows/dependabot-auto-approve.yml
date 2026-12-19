@@ -50,6 +50,10 @@ on:
       ANTHROPIC_API_KEY:
         description: 'Anthropic API key for Claude compatibility review'
         required: true
+    outputs:
+      build-passed:
+        description: "'true' only if the build job passed. Read by callers' required dependabot-gate check."
+        value: ${{ jobs.build.outputs.passed }}
 
 jobs:
   build:
@@ -57,6 +61,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      passed: ${{ steps.passed.outputs.passed }}
     steps:
     - name: Validate inputs
       run: |
@@ -119,6 +125,10 @@ jobs:
       working-directory: ${{ inputs.working-directory }}
     - run: npm run test --if-present
       working-directory: ${{ inputs.working-directory }}
+    # Must stay last: it only runs if every step above succeeded.
+    - name: Record that the build passed
+      id: passed
+      run: echo "passed=true" >> "$GITHUB_OUTPUT"
 
   dependabot:
     needs: [build]
