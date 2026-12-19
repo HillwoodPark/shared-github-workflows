@@ -121,6 +121,9 @@ jobs:
       working-directory: ${{ inputs.working-directory }}
 
   dependabot:
+    # Keep this `needs`. In some callers the ruleset's required `build` check skips
+    # itself on Dependabot PRs, and GitHub counts a skipped check as passed. There,
+    # this is the only thing that stops a PR with failing tests from auto-merging.
     needs: [build]
     runs-on: ubuntu-latest
     permissions:
